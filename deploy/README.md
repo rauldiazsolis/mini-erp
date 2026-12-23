@@ -36,6 +36,8 @@ Internet ──https──▶ Caddy (puertos 80/443, certificado automático)
   principal. Sin dominio propio sirve **sslip.io**, un servicio gratis que convierte una IP en un
   nombre (`203-0-113-10.sslip.io` apunta a `203.0.113.10`), aunque algunos proveedores de internet
   no lo resuelven (#11).
+- **Mosquitto** (opcional, aparte del mini-erp): un broker MQTT con TLS para dispositivos, en
+  `mqtt.contax.ar:8883`. Ver [Broker MQTT](#broker-mqtt-opcional).
 - **GitHub Actions** arma cada versión, corre todos los tests y la sube a la instancia por SSH.
 
 Hay dos usuarios en la instancia, además del tuyo (`ubuntu`, el administrador):
@@ -785,6 +787,103 @@ Para volver a intentar con PostgreSQL: borrar el agregado (`sudo rm
 /etc/systemd/system/mini-erp.service.d/override.conf` y `sudo systemctl daemon-reload`) y correr el
 deploy de nuevo (Actions → **Deploy** → **Run workflow**). La base de PostgreSQL sigue ahí, con lo que
 ya tenía.
+
+## Broker MQTT (opcional)
+
+Un broker **Mosquitto** en la misma instancia para dispositivos que se conectan desde internet (un
+ESP32, por ejemplo), en **`mqtts://mqtt.contax.ar:8883`** (#96). No tiene nada que ver con el
+mini-erp: es otro servicio, no usa la base y se instala o se saca sin tocarlo. Todo está en
+`deploy/mqtt/`.
+
+```
+ESP32 ──mqtts:8883──▶ Mosquitto (usuario y clave; cada usuario, sus temas)
+                          ▲ copia del certificado (mqtt-cert-sync, al renovarse y cada día)
+                      Caddy (saca y renueva el certificado de mqtt.contax.ar por el puerto 80)
+```
+
+- **Solo TLS en 8883.** El 1883 (MQTT sin cifrar) no se abre ni en la instancia ni en el firewall.
+- **Sin anónimos**: cada dispositivo entra con su usuario y clave, y solo publica y se suscribe bajo
+  `dispositivos/<su usuario>/` (`deploy/mqtt/mosquitto.acl`). Un usuario con más alcance (un
+  monitor que lee todo) se agrega en ese archivo y se aplica volviendo a correr `mqtt-setup.sh`.
+- **El certificado es el de Let's Encrypt que maneja Caddy**: un sitio `mqtt.contax.ar` que responde
+  404 existe solo para que Caddy lo saque y lo renueve. La clave de Caddy es solo de su usuario, así
+  que `mqtt-sync-cert` la copia a `/etc/mosquitto/certs` y reinicia Mosquitto cuando cambia (los
+  dispositivos se reconectan solos). El sitio vive en `/etc/caddy/conf.d/mqtt.caddy`, que el
+  Caddyfile importa: `set-host.sh` no lo pisa.
+
+### Instalarlo
+
+1. **DNS**: en DreamHost, en `contax.ar`, un registro **A** con nombre **`mqtt`** y valor **`<IP>`**
+   (como en el [paso 2b](#paso-2b-el-nombre-dns)). Esperá a que `nslookup mqtt.contax.ar 8.8.8.8`
+   responda la `<IP>`.
+2. **Firewall**: en Lightsail, pestaña **Networking** → **IPv4 Firewall** → **Add rule** →
+   Application: **Custom**, Protocol: **TCP**, Port: **8883** → **Create**. (No agregues el 1883.)
+3. En la terminal de Lightsail, con la guía al día (`git -C /tmp/mini-erp pull`, o un `git clone`
+   nuevo como en el paso 4):
+
+   ```bash
+   sudo bash /tmp/mini-erp/deploy/mqtt/mqtt-setup.sh mqtt.contax.ar
+   ```
+
+   Instala Mosquitto, agrega el sitio a Caddy, espera el certificado y arranca el broker. Termina
+   mostrando los puertos: tiene que aparecer `8883` y **no** `1883`. Si dice que Caddy todavía no
+   tiene el certificado, el DNS no llegó: Mosquitto arranca solo cuando Caddy lo consiga.
+4. **Un usuario por dispositivo** (pide la clave dos veces; no se ve al escribirla):
+
+   ```bash
+   sudo bash /tmp/mini-erp/deploy/mqtt/mqtt-user.sh semaforo1
+   ```
+
+   La misma línea con un usuario que ya existe le cambia la clave; con `--borrar` antes del usuario,
+   lo borra. Los usuarios llevan minúsculas, dígitos, `-` y `_`.
+
+Volver a correr `mqtt-setup.sh` no borra usuarios: sirve para aplicar cambios de `mosquitto.conf` o
+`mosquitto.acl` (después de un `git pull`) y para cambiar de host.
+
+### Probarlo
+
+Desde la terminal de Lightsail (la `-W 10` corta a los 10 segundos):
+
+```bash
+mosquitto_sub -h mqtt.contax.ar -p 8883 --capath /etc/ssl/certs -u semaforo1 -P '<clave>' -t 'dispositivos/semaforo1/#' -v -W 10
+```
+
+En otra pestaña de la terminal:
+
+```bash
+mosquitto_pub -h mqtt.contax.ar -p 8883 --capath /etc/ssl/certs -u semaforo1 -P '<clave>' -t dispositivos/semaforo1/estado -m verde
+```
+
+La primera muestra `dispositivos/semaforo1/estado verde`. Sin `-u`/`-P`, o con otra clave, las dos
+dicen `not authorised`; un tema fuera de `dispositivos/semaforo1/` no llega. (Estas líneas dejan la
+clave en el historial: para probar, usá un usuario de prueba y borralo después.)
+
+### El ESP32
+
+- Host `mqtt.contax.ar`, puerto `8883`, TLS, con su usuario y clave.
+- Para validar el servidor, grabá en el firmware el certificado raíz **ISRG Root X1** de Let's
+  Encrypt (<https://letsencrypt.org/certs/isrgrootx1.pem>, vence en 2035), nunca el certificado del
+  servidor ni el intermedio: esos cambian con cada renovación (hoy cada 90 días, y Let's Encrypt los
+  va acortando). Caddy está fijado a Let's Encrypt para que la raíz no cambie.
+- El ESP32 necesita la hora (NTP) antes de conectar: sin hora, el certificado le parece vencido.
+
+### Operación
+
+| Para | Comando |
+|---|---|
+| Ver si Mosquitto está andando | `systemctl status mosquitto` |
+| Ver el log | `sudo tail -f /var/log/mosquitto/mosquitto.log` |
+| Ver los puertos abiertos | `ss -ltn \| grep -E ':(8883\|1883)\b'` (tiene que estar solo 8883) |
+| Ver cuándo vence el certificado copiado | `sudo openssl x509 -noout -enddate -in /etc/mosquitto/certs/server.crt` |
+| Ver las copias del certificado | `sudo journalctl -u mqtt-cert-sync.service -n 20 --no-pager` |
+| Forzar la copia | `sudo systemctl start mqtt-cert-sync.service` |
+
+Al recargar los usuarios, Mosquitto 2.0.18 avisa en el log que `/etc/mosquitto/passwd` debería ser
+de `mosquitto`; al arrancar pide lo contrario (de `root`). Es un aviso de esa versión, no un error.
+
+**Sacarlo**: `sudo systemctl disable --now mosquitto mqtt-cert-sync.path mqtt-cert-sync.timer`,
+`sudo rm /etc/caddy/conf.d/mqtt.caddy && sudo systemctl reload caddy`, y borrar la regla 8883 del
+firewall de Lightsail y el registro `mqtt` del DNS.
 
 ## Dar de baja
 

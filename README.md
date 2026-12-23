@@ -154,6 +154,10 @@ salvo los comercios demo, cada noche y antes de cada deploy (si esa copia falla,
 se activa), con 7 días de retención. La guía de operación, con la restauración, está en
 [`deploy/README.md`](./deploy/README.md).
 
+Aparte del mini-erp, la instancia puede tener un broker MQTT (Mosquitto con TLS en
+`mqtt.contax.ar:8883`, con usuario y clave) para dispositivos como un ESP32: `deploy/mqtt/` y su
+sección en la guía de operación.
+
 ## Documentación
 
 | Para | Documento |

@@ -690,6 +690,17 @@ Todo lo de PostgreSQL vive en `src/server/db/pg/`. Las reglas valen para todo el
   (`mini-erp-backup.service`: `UMask=0077`, `ProtectSystem=strict` y escritura solo ahí). La
   restauración (`pg_restore --clean --if-exists --exit-on-error --no-owner`, con el servicio detenido)
   está en `deploy/README.md`.
+- **Broker MQTT** (#96, opcional y ajeno al mini-erp; para dispositivos como un ESP32): Mosquitto de
+  apt en la misma instancia, todo en `deploy/mqtt/` (`mqtt-setup.sh <host>`, idempotente y aparte de
+  `provision.sh`; `mqtt-user.sh`). Solo `listener 8883` con TLS (al declararlo, Mosquitto no abre el
+  1883 de localhost), `allow_anonymous false`, usuarios en `/etc/mosquitto/passwd` y
+  `pattern readwrite dispositivos/%u/#` en `mosquitto.acl` (se cambia en el repo: el setup lo pisa).
+  El certificado lo saca Caddy para `mqtt.contax.ar` con un sitio que responde 404, fijado a Let's
+  Encrypt (`issuer acme`: el ESP32 lleva ISRG Root X1), en `/etc/caddy/conf.d/mqtt.caddy`: el
+  Caddyfile termina en `import /etc/caddy/conf.d/*.caddy` y `set-host.sh` no toca `conf.d`.
+  `mqtt-sync-cert` copia certificado y clave (cuando son pareja) a `/etc/mosquitto/certs` y reinicia
+  Mosquitto si cambiaron, por `mqtt-cert-sync.path` y un `.timer` diario. Nada de MQTT para el POS:
+  eso sería un cambio de contrato en offline-pos.
 - Nunca guardar backups como artifacts de GitHub: en un repo público los baja cualquiera, y tienen
   hashes de contraseñas.
 
@@ -703,14 +714,15 @@ Todo lo de PostgreSQL vive en `src/server/db/pg/`. Las reglas valen para todo el
 
 ## Estado
 
-**Publicado** en https://mini.contax.ar, en la versión de `package.json` (hoy `0.18.0`), contra el
+**Publicado** en https://mini.contax.ar, en la versión de `package.json` (hoy `0.18.1`), contra el
 POS de `https://pos.contax.ar/v4/`. Fases 1 a 10 (núcleo multitenant, API de gestión, admin, grillas,
 IoC, sync en vivo con el POS, temas, estrictez de TypeScript y Zod, demo y alta con el POS publicado,
 deploy público) y, del **MVP de mini contax** (epic #17, spec
 `docs/superpowers/specs/2026-10-01-mvp-mini-contax-design.md`), M1 a M10: detalle de cada una en
 `docs/historia.md`. Después de M9 llegó el admin usable en el teléfono (PR #92) y, en la 0.18.0, la
 migración de SQLite a PostgreSQL 16 con Kysely (una base, un esquema por comercio, backup con
-`pg_dump`; el paso de producción, en `deploy/README.md`, "Pasar a PostgreSQL").
+`pg_dump`; el paso de producción, en `deploy/README.md`, "Pasar a PostgreSQL"). En la 0.18.1, un broker
+MQTT opcional en la misma instancia, ajeno al mini-erp (#96, `deploy/mqtt/`).
 
 **Siguiente**: M11 (#27), relevamiento por escaneo y base global de productos, el último del hito 2
 (un comercio desconocido, sin ayuda); empieza con su brainstorming. La parte del POS del MVP (epic
