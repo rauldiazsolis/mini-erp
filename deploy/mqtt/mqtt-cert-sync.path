@@ -1,0 +1,9 @@
+[Unit]
+Description=Copia el certificado de MQTT a Mosquitto cuando Caddy lo renueva
+
+[Path]
+PathChanged=/var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory/__MQTT_HOST__/__MQTT_HOST__.crt
+Unit=mqtt-cert-sync.service
+
+[Install]
+WantedBy=paths.target

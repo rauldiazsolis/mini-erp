@@ -1,0 +1,11 @@
+[Unit]
+Description=Revisión diaria del certificado de MQTT (por si el aviso de cambio se perdió)
+
+[Timer]
+OnCalendar=*-*-* 05:00:00
+RandomizedDelaySec=30m
+Persistent=true
+Unit=mqtt-cert-sync.service
+
+[Install]
+WantedBy=timers.target

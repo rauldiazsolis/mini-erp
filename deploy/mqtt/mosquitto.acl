@@ -1,0 +1,8 @@
+# /etc/mosquitto/acl: lo instala mqtt-setup.sh (#96), que pisa el del servidor: se cambia acá.
+# Cada usuario publica y se suscribe solo bajo dispositivos/<su usuario>/ (%u es el usuario).
+pattern readwrite dispositivos/%u/#
+
+# Un usuario con más alcance (p. ej. un cliente de monitoreo que lee todos los dispositivos) va con
+# su bloque, después de los patrones:
+#   user monitor
+#   topic read dispositivos/#

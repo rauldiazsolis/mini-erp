@@ -10,6 +10,9 @@ shift
 HERE="$(cd "$(dirname "$0")" && pwd)"
 [ "$(id -u)" -eq 0 ] || { echo "Correr con sudo" >&2; exit 1; }
 
+# El Caddyfile importa /etc/caddy/conf.d/*.caddy (sitios aparte, como el de MQTT): no se toca acá
+mkdir -p /etc/caddy/conf.d
+
 # Los sinónimos redirigen con 308, que conserva el método (un POST sigue siendo POST). Sirven para el
 # navegador; la conexión del POS va siempre al host principal (una redirección entre dominios no pasa CORS).
 {
