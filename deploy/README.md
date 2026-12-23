@@ -817,7 +817,11 @@ ESP32 ──mqtts:8883──▶ Mosquitto (usuario y clave; cada usuario, sus te
    (como en el [paso 2b](#paso-2b-el-nombre-dns)). Esperá a que `nslookup mqtt.contax.ar 8.8.8.8`
    responda la `<IP>`.
 2. **Firewall**: en Lightsail, pestaña **Networking** → **IPv4 Firewall** → **Add rule** →
-   Application: **Custom**, Protocol: **TCP**, Port: **8883** → **Create**. (No agregues el 1883.)
+   Application: **Custom**, Protocol: **TCP**, Port: **8883**; en **Source IP addresses**, Preset:
+   **Any IPv4 address** → **Add rule**. (No agregues el 1883.) Cualquier origen, porque un ESP32 en
+   una conexión hogareña o móvil cambia de IP; lo protegen TLS y usuario y clave. Si el dispositivo
+   tiene IP fija, podés poner esa IP con `/32`. No hace falta regla en IPv6: `mqtt` solo tiene
+   registro A.
 3. En la terminal de Lightsail, con la guía al día (`git -C /tmp/mini-erp pull`, o un `git clone`
    nuevo como en el paso 4):
 
