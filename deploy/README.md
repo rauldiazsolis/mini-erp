@@ -846,27 +846,32 @@ Volver a correr `mqtt-setup.sh` no borra usuarios: sirve para aplicar cambios de
 
 ### Probarlo
 
-Desde la terminal de Lightsail (la `-W 10` corta a los 10 segundos):
+Desde la terminal de Lightsail, primero el que escucha (espera hasta `Ctrl+C`):
 
 ```bash
-mosquitto_sub -h mqtt.contax.ar -p 8883 --capath /etc/ssl/certs -u semaforo1 -P '<clave>' -t 'dispositivos/semaforo1/#' -v -W 10
+mosquitto_sub -h mqtt.contax.ar -p 8883 --capath /etc/ssl/certs -u semaforo1 -P '<clave>' -t 'dispositivos/semaforo1/#' -v
 ```
 
-En otra pestaña de la terminal:
+En otra pestaña de la terminal, el que publica:
 
 ```bash
 mosquitto_pub -h mqtt.contax.ar -p 8883 --capath /etc/ssl/certs -u semaforo1 -P '<clave>' -t dispositivos/semaforo1/estado -m verde
 ```
 
-La primera muestra `dispositivos/semaforo1/estado verde`. Sin `-u`/`-P`, o con otra clave, las dos
-dicen `not authorised`; un tema fuera de `dispositivos/semaforo1/` no llega. (Estas líneas dejan la
-clave en el historial: para probar, usá un usuario de prueba y borralo después.)
+- La primera pestaña muestra `dispositivos/semaforo1/estado verde`.
+- Sin `-u`/`-P`, o con otra clave, las dos dicen `not authorised` en el acto.
+- Un tema fuera de `dispositivos/semaforo1/` no llega, sin error: el broker lo descarta.
+- Con `-W 10` en `mosquitto_sub`, si en 10 segundos no llega nada termina con `Timed out`: con la
+  clave correcta eso es lo normal (conectó y esperó); el error de clave es `not authorised`.
+- Estas líneas dejan la clave en el historial de bash: después, `history -c`, o usá un usuario de
+  prueba y borralo (`mqtt-user.sh --borrar`).
 
 ### El ESP32
 
 - Host `mqtt.contax.ar`, puerto `8883`, TLS, con su usuario y clave.
 - Para validar el servidor, grabá en el firmware el certificado raíz **ISRG Root X1** de Let's
-  Encrypt (<https://letsencrypt.org/certs/isrgrootx1.pem>, vence en 2035), nunca el certificado del
+  Encrypt (<https://letsencrypt.org/certs/isrgrootx1.pem>, o en la instancia
+  `/etc/ssl/certs/ISRG_Root_X1.pem`; vence en 2035), nunca el certificado del
   servidor ni el intermedio: esos cambian con cada renovación (hoy cada 90 días, y Let's Encrypt los
   va acortando). Caddy está fijado a Let's Encrypt para que la raíz no cambie.
 - El ESP32 necesita la hora (NTP) antes de conectar: sin hora, el certificado le parece vencido.
