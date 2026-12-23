@@ -3,3 +3,6 @@ __SITE_ADDRESS__ {
 	encode gzip
 	reverse_proxy localhost:4100
 }
+
+# Sitios aparte del mini-erp (p. ej. el de MQTT, deploy/mqtt/): uno por archivo en conf.d
+import /etc/caddy/conf.d/*.caddy

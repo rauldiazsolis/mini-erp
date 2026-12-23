@@ -1,0 +1,6 @@
+[Unit]
+Description=Copia a Mosquitto el certificado de MQTT que renueva Caddy
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/mqtt-sync-cert __MQTT_HOST__
