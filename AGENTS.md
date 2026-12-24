@@ -692,7 +692,7 @@ Todo lo de PostgreSQL vive en `src/server/db/pg/`. Las reglas valen para todo el
   está en `deploy/README.md`.
 - **Broker MQTT** (#96, opcional y ajeno al mini-erp; para dispositivos como un ESP32): Mosquitto de
   apt en la misma instancia, todo en `deploy/mqtt/` (`mqtt-setup.sh <host>`, idempotente y aparte de
-  `provision.sh`; `mqtt-user.sh`). Solo `listener 8883` con TLS (al declararlo, Mosquitto no abre el
+  `provision.sh`; `mqtt-user.sh`, que genera la clave y muestra `MQTT:<host>,8883,<usuario>,<clave>`). Solo `listener 8883` con TLS (al declararlo, Mosquitto no abre el
   1883 de localhost), `allow_anonymous false`, usuarios en `/etc/mosquitto/passwd` y
   `pattern readwrite dispositivos/%u/#` en `mosquitto.acl` (se cambia en el repo: el setup lo pisa).
   El certificado lo saca Caddy para `mqtt.contax.ar` con un sitio que responde 404, fijado a Let's
@@ -714,7 +714,7 @@ Todo lo de PostgreSQL vive en `src/server/db/pg/`. Las reglas valen para todo el
 
 ## Estado
 
-**Publicado** en https://mini.contax.ar, en la versión de `package.json` (hoy `0.18.1`), contra el
+**Publicado** en https://mini.contax.ar, en la versión de `package.json` (hoy `0.18.2`), contra el
 POS de `https://pos.contax.ar/v4/`. Fases 1 a 10 (núcleo multitenant, API de gestión, admin, grillas,
 IoC, sync en vivo con el POS, temas, estrictez de TypeScript y Zod, demo y alta con el POS publicado,
 deploy público) y, del **MVP de mini contax** (epic #17, spec

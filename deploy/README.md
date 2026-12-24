@@ -832,14 +832,25 @@ ESP32 ──mqtts:8883──▶ Mosquitto (usuario y clave; cada usuario, sus te
    Instala Mosquitto, agrega el sitio a Caddy, espera el certificado y arranca el broker. Termina
    mostrando los puertos: tiene que aparecer `8883` y **no** `1883`. Si dice que Caddy todavía no
    tiene el certificado, el DNS no llegó: Mosquitto arranca solo cuando Caddy lo consiga.
-4. **Un usuario por dispositivo** (pide la clave dos veces; no se ve al escribirla):
+4. **Un usuario por dispositivo** (minúsculas, dígitos, `-` y `_`):
 
    ```bash
    sudo bash /tmp/mini-erp/deploy/mqtt/mqtt-user.sh semaforo1
    ```
 
-   La misma línea con un usuario que ya existe le cambia la clave; con `--borrar` antes del usuario,
-   lo borra. Los usuarios llevan minúsculas, dígitos, `-` y `_`.
+   Genera una clave al azar (18 bytes, 24 caracteres) y termina con la línea para configurar el
+   dispositivo:
+
+   ```
+   MQTT:mqtt.contax.ar,8883,semaforo1,<clave>
+   ```
+
+   Copiala en el momento: Mosquitto guarda solo el hash y la clave no se puede volver a ver.
+
+   - La misma línea con un usuario que ya existe le genera otra clave, previa confirmación: su
+     dispositivo hay que volver a configurarlo.
+   - Con `--pedir` antes del usuario, la clave la escribís vos (dos veces, no se ve al escribirla).
+   - Con `--borrar` antes del usuario, lo borra.
 
 Volver a correr `mqtt-setup.sh` no borra usuarios: sirve para aplicar cambios de `mosquitto.conf` o
 `mosquitto.acl` (después de un `git pull`) y para cambiar de host.
