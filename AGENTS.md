@@ -699,6 +699,9 @@ Todo lo de PostgreSQL vive en `src/server/db/pg/`. Las reglas valen para todo el
   del mismo sitio de Caddy; nunca un segundo bloque de ese host, que deja a Caddy (y a mini) sin
   arrancar. La clave la escribe la persona, nunca va en el JavaScript. `MemoryMax=64M` sin swap
   (`mosquitto-limits.conf`), porque Mosquitto 2.0.18 no respeta `max_connections` en WebSocket.
+  Home Assistant (#100), en otra máquina: el usuario `homeassistant` tiene `dispositivos/#` y
+  `homeassistant/#`; Discovery se habilita usuario por usuario (hoy `peky`) y solo en los temas
+  `config`, nunca con un `pattern`. `mqtt-user.sh --generar` da una clave al azar.
   El certificado lo saca Caddy para `mqtt.contax.ar` con ese sitio (404 fuera de `/mqtt`), fijado a Let's
   Encrypt (`issuer acme`: el ESP32 lleva ISRG Root X1), en `/etc/caddy/conf.d/mqtt.caddy`: el
   Caddyfile termina en `import /etc/caddy/conf.d/*.caddy` y `set-host.sh` no toca `conf.d`.
@@ -718,7 +721,7 @@ Todo lo de PostgreSQL vive en `src/server/db/pg/`. Las reglas valen para todo el
 
 ## Estado
 
-**Publicado** en https://mini.contax.ar, en la versión de `package.json` (hoy `0.18.2`), contra el
+**Publicado** en https://mini.contax.ar, en la versión de `package.json` (hoy `0.18.3`), contra el
 POS de `https://pos.contax.ar/v4/`. Fases 1 a 10 (núcleo multitenant, API de gestión, admin, grillas,
 IoC, sync en vivo con el POS, temas, estrictez de TypeScript y Zod, demo y alta con el POS publicado,
 deploy público) y, del **MVP de mini contax** (epic #17, spec
@@ -726,7 +729,8 @@ deploy público) y, del **MVP de mini contax** (epic #17, spec
 `docs/historia.md`. Después de M9 llegó el admin usable en el teléfono (PR #92) y, en la 0.18.0, la
 migración de SQLite a PostgreSQL 16 con Kysely (una base, un esquema por comercio, backup con
 `pg_dump`; el paso de producción, en `deploy/README.md`, "Pasar a PostgreSQL"). En la 0.18.1, un broker
-MQTT opcional en la misma instancia, ajeno al mini-erp (#96, `deploy/mqtt/`); en la 0.18.2, su WebSocket para clientes web (#98).
+MQTT opcional en la misma instancia, ajeno al mini-erp (#96, `deploy/mqtt/`); en la 0.18.2, su WebSocket para
+clientes web (#98), y en la 0.18.3, los permisos para Home Assistant (#100).
 
 **Siguiente**: M11 (#27), relevamiento por escaneo y base global de productos, el último del hito 2
 (un comercio desconocido, sin ayuda); empieza con su brainstorming. La parte del POS del MVP (epic
