@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Broker MQTT para dispositivos (#96): Mosquitto con TLS en 8883, usuario y clave, con el certificado
-# que Caddy saca y renueva para <host>. No toca el mini-erp. Idempotente: sirve para instalar, para
-# aplicar cambios de mosquitto.conf o mosquitto.acl y para mudar de host. Va aparte de provision.sh
-# (que tiene que haber corrido antes: instala Caddy). Uso (ver deploy/README.md, "Broker MQTT"):
+# que Caddy saca y renueva para <host>, y wss://<host>/mqtt para clientes web (#98). No toca el
+# mini-erp. Idempotente: sirve para instalar, para aplicar cambios de los archivos de esta carpeta y
+# para mudar de host. Va aparte de provision.sh (que tiene que haber corrido antes:
+# instala Caddy). Uso (ver deploy/README.md, "Broker MQTT"):
 #   sudo bash deploy/mqtt/mqtt-setup.sh <host>
 set -euo pipefail
 
@@ -22,19 +23,28 @@ install -m 640 -o root -g mosquitto "$HERE/mosquitto.acl" /etc/mosquitto/acl
 [ -f /etc/mosquitto/passwd ] || install -m 640 -o root -g mosquitto /dev/null /etc/mosquitto/passwd
 chown root:mosquitto /etc/mosquitto/passwd
 chmod 640 /etc/mosquitto/passwd
+# Tope de memoria; lo toma el reinicio de Mosquitto del final
+install -d -m 755 /etc/systemd/system/mosquitto.service.d
+install -m 644 "$HERE/mosquitto-limits.conf" /etc/systemd/system/mosquitto.service.d/mini-erp.conf
 systemctl enable mosquitto
 
-# Caddy: el sitio que saca el certificado, en conf.d (set-host.sh reescribe el Caddyfile, no conf.d).
-# Un Caddyfile de antes del import lo recibe acá; la próxima corrida de set-host.sh ya lo trae.
+# Caddy: el sitio que saca el certificado y pasa /mqtt a Mosquitto, en conf.d (set-host.sh
+# reescribe el Caddyfile, no conf.d). Un Caddyfile de antes del import lo recibe acá; la próxima
+# corrida de set-host.sh ya lo trae.
 mkdir -p /etc/caddy/conf.d
 grep -q '^import /etc/caddy/conf.d/\*\.caddy' /etc/caddy/Caddyfile \
   || printf '\nimport /etc/caddy/conf.d/*.caddy\n' >> /etc/caddy/Caddyfile
-sed "s/__MQTT_HOST__/$HOST/" "$HERE/mqtt.caddy" > /etc/caddy/conf.d/mqtt.caddy
+# El sitio anterior queda en .bak (fuera del import) hasta que Caddy acepte el nuevo
+SITE=/etc/caddy/conf.d/mqtt.caddy
+rm -f "$SITE.bak"
+[ ! -f "$SITE" ] || cp -p "$SITE" "$SITE.bak"
+sed "s/__MQTT_HOST__/$HOST/" "$HERE/mqtt.caddy" > "$SITE"
 if ! caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; then
-  rm -f /etc/caddy/conf.d/mqtt.caddy
-  echo "Caddy no acepta la configuración; no cambié nada en Caddy" >&2
+  if [ -f "$SITE.bak" ]; then mv -f "$SITE.bak" "$SITE"; else rm -f "$SITE"; fi
+  echo "Caddy no acepta la configuración; el sitio de MQTT quedó como estaba" >&2
   exit 1
 fi
+rm -f "$SITE.bak"
 systemctl reload caddy || systemctl restart caddy
 
 # La copia del certificado: el script, y cuándo corre (cuando Caddy lo escribe y una vez por día)
@@ -62,10 +72,11 @@ echo
 if [ -s /etc/mosquitto/certs/server.crt ]; then
   # Toma la configuración nueva aunque el certificado no haya cambiado
   systemctl restart mosquitto
-  echo "Mosquitto escuchando (tiene que aparecer 8883 y no 1883):"
-  ss -ltn | grep -E ':(8883|1883)\b' || true
+  echo "Mosquitto escuchando (8883, 9001 solo en 127.0.0.1, y no 1883):"
+  ss -ltn | grep -E ':(8883|9001|1883)\b' || true
   echo
-  echo "Listo: mqtts://$HOST:8883. Faltan, si no están: la regla TCP 8883 en el firewall de"
+  echo "Listo: mqtts://$HOST:8883 y, para la web, wss://$HOST/mqtt."
+  echo "Faltan, si no están: la regla TCP 8883 (nunca la 9001) en el firewall de"
   echo "Lightsail y los usuarios (sudo bash $HERE/mqtt-user.sh <usuario>)."
 else
   # Sin certificado Mosquitto no arranca; cuando Caddy lo tenga, mqtt-cert-sync.path lo copia y lo arranca

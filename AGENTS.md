@@ -692,10 +692,14 @@ Todo lo de PostgreSQL vive en `src/server/db/pg/`. Las reglas valen para todo el
   está en `deploy/README.md`.
 - **Broker MQTT** (#96, opcional y ajeno al mini-erp; para dispositivos como un ESP32): Mosquitto de
   apt en la misma instancia, todo en `deploy/mqtt/` (`mqtt-setup.sh <host>`, idempotente y aparte de
-  `provision.sh`; `mqtt-user.sh`). Solo `listener 8883` con TLS (al declararlo, Mosquitto no abre el
+  `provision.sh`; `mqtt-user.sh`). `listener 8883` con TLS (al declararlo, Mosquitto no abre el
   1883 de localhost), `allow_anonymous false`, usuarios en `/etc/mosquitto/passwd` y
   `pattern readwrite dispositivos/%u/#` en `mosquitto.acl` (se cambia en el repo: el setup lo pisa).
-  El certificado lo saca Caddy para `mqtt.contax.ar` con un sitio que responde 404, fijado a Let's
+  Clientes web por `wss://mqtt.contax.ar/mqtt` (#98): `listener 9001 127.0.0.1` con WebSocket, detrás
+  del mismo sitio de Caddy; nunca un segundo bloque de ese host, que deja a Caddy (y a mini) sin
+  arrancar. La clave la escribe la persona, nunca va en el JavaScript. `MemoryMax=64M` sin swap
+  (`mosquitto-limits.conf`), porque Mosquitto 2.0.18 no respeta `max_connections` en WebSocket.
+  El certificado lo saca Caddy para `mqtt.contax.ar` con ese sitio (404 fuera de `/mqtt`), fijado a Let's
   Encrypt (`issuer acme`: el ESP32 lleva ISRG Root X1), en `/etc/caddy/conf.d/mqtt.caddy`: el
   Caddyfile termina en `import /etc/caddy/conf.d/*.caddy` y `set-host.sh` no toca `conf.d`.
   `mqtt-sync-cert` copia certificado y clave (cuando son pareja) a `/etc/mosquitto/certs` y reinicia
@@ -714,7 +718,7 @@ Todo lo de PostgreSQL vive en `src/server/db/pg/`. Las reglas valen para todo el
 
 ## Estado
 
-**Publicado** en https://mini.contax.ar, en la versión de `package.json` (hoy `0.18.1`), contra el
+**Publicado** en https://mini.contax.ar, en la versión de `package.json` (hoy `0.18.2`), contra el
 POS de `https://pos.contax.ar/v4/`. Fases 1 a 10 (núcleo multitenant, API de gestión, admin, grillas,
 IoC, sync en vivo con el POS, temas, estrictez de TypeScript y Zod, demo y alta con el POS publicado,
 deploy público) y, del **MVP de mini contax** (epic #17, spec
@@ -722,7 +726,7 @@ deploy público) y, del **MVP de mini contax** (epic #17, spec
 `docs/historia.md`. Después de M9 llegó el admin usable en el teléfono (PR #92) y, en la 0.18.0, la
 migración de SQLite a PostgreSQL 16 con Kysely (una base, un esquema por comercio, backup con
 `pg_dump`; el paso de producción, en `deploy/README.md`, "Pasar a PostgreSQL"). En la 0.18.1, un broker
-MQTT opcional en la misma instancia, ajeno al mini-erp (#96, `deploy/mqtt/`).
+MQTT opcional en la misma instancia, ajeno al mini-erp (#96, `deploy/mqtt/`); en la 0.18.2, su WebSocket para clientes web (#98).
 
 **Siguiente**: M11 (#27), relevamiento por escaneo y base global de productos, el último del hito 2
 (un comercio desconocido, sin ayuda); empieza con su brainstorming. La parte del POS del MVP (epic

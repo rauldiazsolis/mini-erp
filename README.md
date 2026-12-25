@@ -155,8 +155,8 @@ se activa), con 7 días de retención. La guía de operación, con la restauraci
 [`deploy/README.md`](./deploy/README.md).
 
 Aparte del mini-erp, la instancia puede tener un broker MQTT (Mosquitto con TLS en
-`mqtt.contax.ar:8883`, con usuario y clave) para dispositivos como un ESP32: `deploy/mqtt/` y su
-sección en la guía de operación.
+`mqtt.contax.ar:8883` y WebSocket en `wss://mqtt.contax.ar/mqtt`, con usuario y clave) para
+dispositivos como un ESP32 y clientes web: `deploy/mqtt/` y su sección en la guía de operación.
 
 ## Documentación
 
