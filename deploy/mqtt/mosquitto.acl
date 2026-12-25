@@ -6,3 +6,15 @@ pattern readwrite dispositivos/%u/#
 # su bloque, después de los patrones:
 #   user monitor
 #   topic read dispositivos/#
+
+# Home Assistant (#100): ve y maneja los dispositivos de todos, y lee la configuración de MQTT Discovery
+user homeassistant
+topic readwrite dispositivos/#
+topic readwrite homeassistant/#
+
+# Quién publica su configuración de Discovery: usuario por usuario, nunca con un pattern para todos.
+# Quien escribe ahí le define entidades a Home Assistant, que puede tocar los dispositivos de todos. Solo
+# los temas de configuración, no homeassistant/#: ahí está también homeassistant/status, que es suyo.
+user peky
+topic write homeassistant/+/+/config
+topic write homeassistant/+/+/+/config

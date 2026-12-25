@@ -849,7 +849,8 @@ Web ──wss:443/mqtt──▶ Caddy ──127.0.0.1:9001──▶ Mosquitto
    ```
 
    La misma línea con un usuario que ya existe le cambia la clave; con `--borrar` antes del usuario,
-   lo borra. Los usuarios llevan minúsculas, dígitos, `-` y `_`.
+   lo borra, y con `--generar`, le pone una clave al azar y la muestra una sola vez. Los usuarios
+   llevan minúsculas, dígitos, `-` y `_`.
 
 Volver a correr `mqtt-setup.sh` no borra usuarios: sirve para aplicar cambios de `mosquitto.conf` o
 `mosquitto.acl` (después de un `git pull`) y para cambiar de host.
@@ -896,6 +897,31 @@ mosquitto_pub -h mqtt.contax.ar -p 8883 --capath /etc/ssl/certs -u semaforo1 -P 
 - **Client ID distinto en cada conexión** (uno al azar por pestaña): si la web usa el mismo que el
   ESP32, el broker desconecta al otro y se echan mutuamente en bucle.
 - Tiene que **reconectarse sola**: cada recarga de Caddy corta los WebSocket (8883 no se entera).
+
+### Home Assistant
+
+Se conecta como un cliente más (#100). **No lo instales en esta instancia**: tiene 512 MB, que son del
+mini-erp y PostgreSQL. Va en otra máquina (una Raspberry Pi, por ejemplo).
+
+1. Aplicá los permisos (`mosquitto.acl`) volviendo a correr `mqtt-setup.sh` con la guía al día.
+2. Creá su usuario; la clave aparece una sola vez, guardala en un gestor de contraseñas:
+
+   ```bash
+   sudo bash /tmp/mini-erp/deploy/mqtt/mqtt-user.sh --generar homeassistant
+   ```
+
+3. En Home Assistant, integración **MQTT**: broker `mqtt.contax.ar`, puerto `8883`, usuario
+   `homeassistant` y su clave; en las opciones avanzadas, validación del certificado del broker en
+   **automática**.
+
+- **`homeassistant` ve y maneja los dispositivos de todos**: su clave es la más delicada del broker. No
+  la uses en la web ni en un ESP32.
+- **MQTT Discovery**, solo para los usuarios que `mosquitto.acl` nombra (hoy, `peky`) y solo en
+  `homeassistant/<componente>/[<nodo>/]<objeto>/config`. El dispositivo la publica con **retain**, así
+  Home Assistant la encuentra al reiniciarse. Publicar no da error si el permiso falta: el broker lo
+  descarta.
+- Para sumar otro usuario a Discovery, agregá su bloque como el de `peky`. Solo gente de confianza:
+  esa configuración le dice a Home Assistant qué temas leer y a cuáles mandar órdenes.
 
 ### Operación
 
