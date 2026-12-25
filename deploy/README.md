@@ -37,7 +37,7 @@ Internet ──https──▶ Caddy (puertos 80/443, certificado automático)
   nombre (`203-0-113-10.sslip.io` apunta a `203.0.113.10`), aunque algunos proveedores de internet
   no lo resuelven (#11).
 - **Mosquitto** (opcional, aparte del mini-erp): un broker MQTT con TLS para dispositivos, en
-  `mqtt.contax.ar:8883`. Ver [Broker MQTT](#broker-mqtt-opcional).
+  `mqtt.contax.ar:8883`, y por WebSocket para clientes web. Ver [Broker MQTT](#broker-mqtt-opcional).
 - **GitHub Actions** arma cada versión, corre todos los tests y la sube a la instancia por SSH.
 
 Hay dos usuarios en la instancia, además del tuyo (`ubuntu`, el administrador):
@@ -791,22 +791,32 @@ ya tenía.
 ## Broker MQTT (opcional)
 
 Un broker **Mosquitto** en la misma instancia para dispositivos que se conectan desde internet (un
-ESP32, por ejemplo), en **`mqtts://mqtt.contax.ar:8883`** (#96). No tiene nada que ver con el
+ESP32, por ejemplo), en **`mqtts://mqtt.contax.ar:8883`** (#96), y para clientes web, en
+**`wss://mqtt.contax.ar/mqtt`** (#98). No tiene nada que ver con el
 mini-erp: es otro servicio, no usa la base y se instala o se saca sin tocarlo. Todo está en
 `deploy/mqtt/`.
 
 ```
 ESP32 ──mqtts:8883──▶ Mosquitto (usuario y clave; cada usuario, sus temas)
+Web ──wss:443/mqtt──▶ Caddy ──127.0.0.1:9001──▶ Mosquitto
+
                           ▲ copia del certificado (mqtt-cert-sync, al renovarse y cada día)
                       Caddy (saca y renueva el certificado de mqtt.contax.ar por el puerto 80)
 ```
 
-- **Solo TLS en 8883.** El 1883 (MQTT sin cifrar) no se abre ni en la instancia ni en el firewall.
+- **Desde afuera, solo con TLS**: 8883 para dispositivos y 443 (Caddy) para la web. El 1883 (MQTT sin
+  cifrar) no se abre ni en la instancia ni en el firewall; el 9001 (WebSocket) escucha solo en
+  `127.0.0.1` y tampoco va en el firewall.
+- **Un solo sitio `mqtt.contax.ar` en Caddy**, el de `conf.d/mqtt.caddy`. No agregues otro en el
+  `Caddyfile`: Caddy rechaza la configuración entera (`ambiguous site definition`) y en el próximo
+  reinicio no arranca, con lo que también cae el mini-erp.
+- **Tope de memoria**: Mosquitto usa hasta 64 MB (`mosquitto-limits.conf`). Si se pasa, systemd lo
+  corta y lo vuelve a arrancar a los 5 segundos; el mini-erp y PostgreSQL no se enteran.
 - **Sin anónimos**: cada dispositivo entra con su usuario y clave, y solo publica y se suscribe bajo
   `dispositivos/<su usuario>/` (`deploy/mqtt/mosquitto.acl`). Un usuario con más alcance (un
   monitor que lee todo) se agrega en ese archivo y se aplica volviendo a correr `mqtt-setup.sh`.
-- **El certificado es el de Let's Encrypt que maneja Caddy**: un sitio `mqtt.contax.ar` que responde
-  404 existe solo para que Caddy lo saque y lo renueve. La clave de Caddy es solo de su usuario, así
+- **El certificado es el de Let's Encrypt que maneja Caddy**: el sitio `mqtt.contax.ar` hace que lo
+  saque y lo renueve (fuera de `/mqtt` responde 404). La clave de Caddy es solo de su usuario, así
   que `mqtt-sync-cert` la copia a `/etc/mosquitto/certs` y reinicia Mosquitto cuando cambia (los
   dispositivos se reconectan solos). El sitio vive en `/etc/caddy/conf.d/mqtt.caddy`, que el
   Caddyfile importa: `set-host.sh` no lo pisa.
@@ -830,7 +840,7 @@ ESP32 ──mqtts:8883──▶ Mosquitto (usuario y clave; cada usuario, sus te
    ```
 
    Instala Mosquitto, agrega el sitio a Caddy, espera el certificado y arranca el broker. Termina
-   mostrando los puertos: tiene que aparecer `8883` y **no** `1883`. Si dice que Caddy todavía no
+   mostrando los puertos: tienen que aparecer `8883` y `127.0.0.1:9001`, y **no** `1883`. Si dice que Caddy todavía no
    tiene el certificado, el DNS no llegó: Mosquitto arranca solo cuando Caddy lo consiga.
 4. **Un usuario por dispositivo** (pide la clave dos veces; no se ve al escribirla):
 
@@ -876,13 +886,26 @@ mosquitto_pub -h mqtt.contax.ar -p 8883 --capath /etc/ssl/certs -u semaforo1 -P 
   va acortando). Caddy está fijado a Let's Encrypt para que la raíz no cambie.
 - El ESP32 necesita la hora (NTP) antes de conectar: sin hora, el certificado le parece vencido.
 
+### Un cliente web
+
+- URL **`wss://mqtt.contax.ar/mqtt`** (puerto 443, ruta exacta `/mqtt`). En MQTT Explorer: protocolo
+  `ws://` con TLS activado, host `mqtt.contax.ar`, puerto `443`, basepath `mqtt`.
+- La persona escribe **usuario y clave en la pantalla**; nunca van en el JavaScript, que cualquiera
+  puede leer. Valen los mismos permisos: solo `dispositivos/<su usuario>/`. Para manejar `semaforo1`,
+  la web entra con el usuario `semaforo1`.
+- **Client ID distinto en cada conexión** (uno al azar por pestaña): si la web usa el mismo que el
+  ESP32, el broker desconecta al otro y se echan mutuamente en bucle.
+- Tiene que **reconectarse sola**: cada recarga de Caddy corta los WebSocket (8883 no se entera).
+
 ### Operación
 
 | Para | Comando |
 |---|---|
 | Ver si Mosquitto está andando | `systemctl status mosquitto` |
 | Ver el log | `sudo tail -f /var/log/mosquitto/mosquitto.log` |
-| Ver los puertos abiertos | `ss -ltn \| grep -E ':(8883\|1883)\b'` (tiene que estar solo 8883) |
+| Ver los puertos abiertos | `ss -ltn \| grep -E ':(8883\|9001\|1883)\b'` (8883, y 9001 solo en `127.0.0.1`) |
+| Ver la memoria y su tope | `systemctl show mosquitto -p MemoryCurrent -p MemoryMax` (67108864 son 64 MB) |
+| Ver si lo cortó por memoria | `sudo journalctl -u mosquitto \| grep -i oom` |
 | Ver cuándo vence el certificado copiado | `sudo openssl x509 -noout -enddate -in /etc/mosquitto/certs/server.crt` |
 | Ver las copias del certificado | `sudo journalctl -u mqtt-cert-sync.service -n 20 --no-pager` |
 | Forzar la copia | `sudo systemctl start mqtt-cert-sync.service` |

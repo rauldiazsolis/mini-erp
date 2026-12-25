@@ -1,10 +1,17 @@
-# /etc/caddy/conf.d/mqtt.caddy: lo escribe mqtt-setup.sh con el host real (#96). Este sitio no sirve
-# nada: existe para que Caddy saque y renueve el certificado, que Mosquitto usa copiado.
+# /etc/caddy/conf.d/mqtt.caddy: lo escribe mqtt-setup.sh con el host real. Es el único sitio de ese
+# host: otro bloque igual en el Caddyfile hace que Caddy no arranque, y con él cae el mini-erp. Hace
+# dos cosas: Caddy saca y renueva el certificado, que Mosquitto usa copiado (#96), y /mqtt es MQTT
+# sobre WebSocket para clientes web (#98).
 __MQTT_HOST__ {
 	# Siempre Let's Encrypt (sin caer a ZeroSSL): el ESP32 lleva grabada la raíz ISRG Root X1, y la
 	# copia busca el certificado en la carpeta de Let's Encrypt.
 	tls {
 		issuer acme
 	}
-	respond 404
+	handle /mqtt {
+		reverse_proxy 127.0.0.1:9001
+	}
+	handle {
+		respond 404
+	}
 }
